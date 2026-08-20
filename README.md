@@ -23,6 +23,18 @@ npm run dev
 The backend must be running (see `gatehood-backend`) and reachable at the URL in `.env`
 (defaults to `http://localhost:4000/api/v1`).
 
+### Vercel deployment
+
+In the Vercel project settings, add the environment variable `VITE_API_BASE_URL` for the
+Production environment, including the `/api/v1` suffix, then redeploy. For example:
+
+```text
+VITE_API_BASE_URL=https://your-backend-domain.example/api/v1
+```
+
+The backend must also allow the Vercel deployment URL in its CORS configuration. Do not use
+`localhost` for a Vercel deployment because it refers to the visitor's own computer.
+
 ### Registering your first accounts
 
 - A **Super Admin** account has to already exist in the database (there's no self-service route for it).
