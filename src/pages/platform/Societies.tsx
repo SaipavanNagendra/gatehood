@@ -10,6 +10,12 @@ interface PlatformStats {
   flats: number
 }
 
+function statusTone(status: Society['status'] | Subscription['status']) {
+  if (status === 'ACTIVE' || status === 'TRIAL') return 'green' as const
+  if (status === 'SUSPENDED' || status === 'PAST_DUE') return 'amber' as const
+  return 'red' as const
+}
+
 export default function Societies() {
   const { showToast } = useToast()
   const [societies, setSocieties] = useState<Society[]>([])
@@ -32,6 +38,7 @@ export default function Societies() {
   const [subLoading, setSubLoading] = useState(false)
   const [subBusy, setSubBusy] = useState(false)
   const [subError, setSubError] = useState('')
+  const [subscriptionStatuses, setSubscriptionStatuses] = useState<Record<string, Subscription['status']>>({})
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -102,8 +109,10 @@ export default function Societies() {
     try {
       const data = await apiGet<Subscription>(`/platform/societies/${s._id}/subscription`)
       setSub(data)
+      setSubscriptionStatuses((prev) => ({ ...prev, [s._id]: data.status }))
     } catch (err) {
       setSub({ plan: s.plan, status: 'ACTIVE', seatsIncluded: 50 })
+      setSubscriptionStatuses((prev) => ({ ...prev, [s._id]: 'ACTIVE' }))
       setSubError(errorMessage(err, 'No subscription record yet — showing defaults.'))
     } finally {
       setSubLoading(false)
@@ -115,12 +124,13 @@ export default function Societies() {
     setSubBusy(true)
     setSubError('')
     try {
-      await apiPut(`/platform/societies/${subSociety._id}/subscription`, {
+      const updatedSubscription = await apiPut<Subscription>(`/platform/societies/${subSociety._id}/subscription`, {
         plan: sub.plan,
         status: sub.status,
         seatsIncluded: sub.seatsIncluded,
         paymentRef: sub.paymentRef || undefined,
       })
+      setSubscriptionStatuses((prev) => ({ ...prev, [subSociety._id]: updatedSubscription.status ?? sub.status }))
       showToast('Subscription updated')
       setSubSociety(null)
       await load()
@@ -156,7 +166,11 @@ export default function Societies() {
           <EmptyState title="No societies yet" hint="Onboard the first one above." />
         ) : (
           <Table headers={['Name', 'Code', 'City', 'Plan', 'Status', 'Actions']}>
-            {societies.map((s) => (
+            {societies.map((s) => {
+              const displayedStatus = subSociety?._id === s._id ? sub?.status : subscriptionStatuses[s._id]
+              const status = displayedStatus ?? s.status
+
+              return (
               <tr key={s._id}>
                 <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-900">{s.name}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-slate-500">{s.code}</td>
@@ -165,7 +179,7 @@ export default function Societies() {
                   <Badge tone="blue">{s.plan}</Badge>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
-                  <Badge tone={s.status === 'ACTIVE' ? 'green' : s.status === 'SUSPENDED' ? 'amber' : 'red'}>{s.status}</Badge>
+                  <Badge tone={statusTone(status)}>{status}</Badge>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2">
                   <div className="flex gap-2">
@@ -185,7 +199,8 @@ export default function Societies() {
                   </div>
                 </td>
               </tr>
-            ))}
+              )
+            })}
           </Table>
         )}
       </Card>
